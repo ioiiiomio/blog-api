@@ -25,7 +25,8 @@ class UserViewSet(ValidationMixin, ViewSet):
         methods=["post"],
         url_path="register",
         permission_classes=[AllowAny],
-        authentication_classes=[],  # an old token in the header must not block registration
+        # old token in the header must not block registration
+        authentication_classes=[],
     )
     def register(self, request: Request) -> Response:
         serializer = self.get_valid_serializer(RegisterSerializer, request.data)
@@ -37,7 +38,8 @@ class UserViewSet(ValidationMixin, ViewSet):
         methods=["post"],
         url_path="login",
         permission_classes=[AllowAny],
-        authentication_classes=[],  # an old token in the header must not block login
+        # old token in the header must not block login
+        authentication_classes=[],
     )
     def login(self, request: Request) -> Response:
         serializer = self.get_valid_serializer(LoginSerializer, request.data)
@@ -51,7 +53,7 @@ class UserViewSet(ValidationMixin, ViewSet):
 
     @action(detail=False, methods=["get", "patch"], url_path="me")
     def me(self, request: Request) -> Response:
-        # no permission_classes here: the default IsAuthenticated is used
+
         if request.method == "GET":
             return Response(UserSerializer(request.user).data, status=HTTP_200_OK)
 
@@ -63,9 +65,7 @@ class UserViewSet(ValidationMixin, ViewSet):
 
 
 class TokenRefreshHeaderView(TokenRefreshView):
-    # Simple JWT's refresh view, but the new token goes into the header, not the body
-
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        response = super().post(request, *args, **kwargs)  # Simple JWT does the real work
-        response[ACCESS_TOKEN_HEADER] = response.data.pop("access")  # body -> header
+        response = super().post(request, *args, **kwargs)
+        response[ACCESS_TOKEN_HEADER] = response.data.pop("access")
         return response

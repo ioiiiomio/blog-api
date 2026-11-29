@@ -7,7 +7,7 @@ from apps.blog.models import Post
 
 SLUG_MAX_LEN = Post._meta.get_field("slug").max_length
 DUPLICATE_SUFFIX_START = 2
-# used when the title has no letters or digits
+# when the title has no letters or digits
 EMPTY_SLUG_FALLBACK = "post"
 
 

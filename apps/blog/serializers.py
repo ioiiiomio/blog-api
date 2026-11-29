@@ -33,7 +33,7 @@ class PostListSerializer(ModelSerializer):
     author = AuthorSerializer(read_only=True)
     category = CategorySerializer(read_only=True)
     tags = TagSerializer(many=True, read_only=True)
-    # comes from annotate(), it is not a model field
+
     comments_count = IntegerField(read_only=True)
 
     class Meta:
@@ -58,15 +58,12 @@ class PostDetailSerializer(PostListSerializer):
 
 
 class PostWriteSerializer(ModelSerializer):
-    # input for post and patch apis: category and tags are ids,
-    # the answer is made with PostDetailSerializer
-
     class Meta:
         model = Post
         fields = ("title", "body", "category", "tags", "status")
 
     def create(self, validated_data: dict[str, Any]) -> Post:
-        # the author comes from save(author=...), the slug is made from the title
+
         validated_data["slug"] = unique_post_slug(validated_data["title"])
         return super().create(validated_data)
 

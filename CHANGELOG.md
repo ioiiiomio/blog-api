@@ -7,7 +7,7 @@
 - Added the IsAuthorOrStaffCanDelete permission: only the author changes a post, the author or staff deletes it
 - Added the Redis cache for categories and tags (10 minutes) with CachedListMixin
 - Added Celery with Redis as the broker
-- Added the send_new_comment_email task: the author of a post gets an email when someone else comments on it
+- Added the send_new_comment_email task: the author of a post gets an email when someone else comments on it.
 
 ## 17.11.2026 - 6/Homework 4 (Part 1: users and JWT)
 ### Added

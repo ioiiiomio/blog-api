@@ -25,7 +25,6 @@ class UserSerializer(ModelSerializer):
     class Meta:
         model = User
         fields = ("id", "email", "first_name", "last_name")
-        # PATCH changes only the names, a sent email is ignored
         read_only_fields = ("id", "email")
 
 
@@ -36,9 +35,7 @@ class RegisterSerializer(ModelSerializer):
         model = User
         fields = ("id", "email", "first_name", "last_name", "password")
         extra_kwargs = {
-            # the password goes in, but never comes out
             "password": {"write_only": True, "trim_whitespace": False},
-            # DRF's unique check runs before .lower(), we check it ourselves
             "email": {"validators": []},
         }
 
@@ -49,7 +46,7 @@ class RegisterSerializer(ModelSerializer):
         return email
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        # UserAttributeSimilarityValidator needs the user's attributes
+
         user = User(
             email=attrs["email"],
             first_name=attrs["first_name"],
@@ -62,19 +59,16 @@ class RegisterSerializer(ModelSerializer):
         return attrs
 
     def create(self, validated_data: dict[str, Any]) -> User:
-        # create_user() hashes the password, one INSERT
         return User.objects.create_user(**validated_data)
 
 
 class LoginSerializer(Serializer):
-    # POST /users/login, validated_data["user"] is the logged in user
+    # POST /users/login
 
     email = EmailField()
     password = CharField(write_only=True, trim_whitespace=False)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        # authenticate() checks the password and is_active,
-        # one message for every case, so nobody can learn if an email exists
         user = authenticate(
             request=self.context.get("request"),
             email=attrs["email"].lower(),
