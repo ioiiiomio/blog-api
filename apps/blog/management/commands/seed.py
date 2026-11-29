@@ -13,6 +13,7 @@ from django.db.models import Model
 from django.utils.text import slugify
 
 from apps.blog.models import Category, Comment, Post, Tag
+from apps.blog.utils import unique_slug
 
 from datetime import timedelta, datetime
 from django.utils import timezone
@@ -76,7 +77,6 @@ PUBLISHED_SHARE = 0.7
 NO_CATEGORY_SHARE = 0.1
 MIN_TAGS_PER_POST = 0
 MAX_TAGS_PER_POST = 5
-SLUG_MAX_LEN = Post._meta.get_field("slug").max_length
 
 # dates
 POST_DATES_DAYS = 365
@@ -299,16 +299,8 @@ class Command(BaseCommand):
         return min(created_at + edit_delay, self.now)
 
     def _unique_slug(self, title: str, used: set[str]) -> str:
-
-        base = slugify(title)[:SLUG_MAX_LEN].strip("-")
-        slug = base
-        suffix = DUPLICATE_SUFFIX_START
-
-        while slug in used:
-            ending = f"-{suffix}"
-            slug = base[: SLUG_MAX_LEN - len(ending)].strip("-") + ending
-            suffix += 1
-
+        # same rule as the API: my-post, my-post-2...
+        slug = unique_slug(title, used.__contains__)
         used.add(slug)
         return slug
 
