@@ -1,3 +1,6 @@
+from functools import partial
+
+from django.db import transaction
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticatedOrReadOnly
 from rest_framework.request import Request
@@ -19,6 +22,7 @@ from apps.blog.serializers import (
     PostWriteSerializer,
     TagSerializer,
 )
+from apps.blog.tasks import send_new_comment_email
 from apps.common.mixins import ObjectMixin, ValidationMixin, CachedListMixin
 
 CATEGORY_QUERY_PARAM = "category"
@@ -144,6 +148,11 @@ class PostViewSet(ObjectMixin, ValidationMixin, ViewSet):
             return Response(CommentSerializer(comments, many=True).data, status=HTTP_200_OK)
 
         serializer = self.get_valid_serializer(CommentSerializer, request.data)
-        serializer.save(post=post, author=request.user)
+        # serializer.save(post=post, author=request.user)
+        comment = serializer.save(post=post, author=request.user)
+
+        if post.author_id != request.user.id:
+            # no email abt a comment on your own post
+            transaction.on_commit(partial(send_new_comment_email.delay, comment.id))
 
         return Response(serializer.data, status=HTTP_201_CREATED)

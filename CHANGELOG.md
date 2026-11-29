@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 30.11.2026 - 7/Homework 4 (part 4: Redis, Celery)
+- Added the blog API at /api/blog/v1/: categories, tags, posts and comments
+- Posts list shows only published posts, newest first, 10 per page, ?category=<slug> filters by category
+- Create, change and delete posts: the author is the current user, the slug is made from the title (my-post, my-post-2)
+- Added the IsAuthorOrStaffCanDelete permission: only the author changes a post, the author or staff deletes it
+- Added the Redis cache for categories and tags (10 minutes) with CachedListMixin
+- Added Celery with Redis as the broker
+- Added the send_new_comment_email task: the author of a post gets an email when someone else comments on it
+
 ## 17.11.2026 - 6/Homework 4 (Part 1: users and JWT)
 ### Added
 - Added Django REST Framework and Simple JWT, all API URLs have no / at the end
