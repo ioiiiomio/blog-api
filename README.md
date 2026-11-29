@@ -17,16 +17,18 @@ pip install -r requirements/dev.txt
 BLOG_ENV_ID=local
 BLOG_SECRET_KEY=any-secret-key
 BLOG_ALLOWED_HOSTS=localhost,127.0.0.1
+BLOG_REDIS_URL=redis://localhost:6379/0
 ```
-3) Run the migrations, fill the db and create the superuser:
+3) Start Redis (see [Redis and Celery](#redis-and-celery)), then run the migrations, fill the db and create the superuser:
 ```bash
 python3 manage.py migrate
 python3 manage.py seed
 python3 manage.py createsuperuser
 ```
-4) Run the server:
+4) Run the server, and the Celery worker in a second terminal:
 ```bash
 python3 manage.py runserver
+celery -A settings worker --loglevel=info
 ```
 
 ### To create the superuser:
@@ -38,6 +40,83 @@ python3 manage.py runserver
 1) Run: python3 manage.py runserver
 2) go to the: http://127.0.0.1:8000/admin/
 3) Enter credentials (login is by email)
+
+## API
+All URLs start with `/api/auths/v1/` or `/api/blog/v1/` and have no `/` at the end.
+
+| Method   | URL                                | Who                 | What it does                                                         |
+|----------|------------------------------------|---------------------|----------------------------------------------------------------------|
+| `POST`   | `/api/auths/v1/users/register`     | everyone            | Creates a user, answers `id`, `email`, `first_name`, `last_name`     |
+| `POST`   | `/api/auths/v1/users/login`        | everyone            | Email + password → the user in the body, the tokens in the headers   |
+| `POST`   | `/api/auths/v1/token/refresh`      | everyone            | `{"refresh": "..."}` → a new access token in the header              |
+| `GET`    | `/api/auths/v1/users/me`           | logged in           | Your profile                                                         |
+| `PATCH`  | `/api/auths/v1/users/me`           | logged in           | Changes your `first_name` and `last_name`                            |
+| `GET`    | `/api/blog/v1/categories`          | everyone            | All categories, A → Z (cached in Redis for 10 minutes)               |
+| `GET`    | `/api/blog/v1/tags`                | everyone            | All tags, A → Z (cached in Redis for 10 minutes)                     |
+| `GET`    | `/api/blog/v1/posts`               | everyone            | Published posts, newest first, 10 per page, `?page=2`, `?category=<slug>` |
+| `POST`   | `/api/blog/v1/posts`               | logged in           | Creates a post, the author is you                                    |
+| `GET`    | `/api/blog/v1/posts/<id>`          | everyone            | One post, a draft only for its author                                |
+| `PATCH`  | `/api/blog/v1/posts/<id>`          | the author          | Changes the post                                                     |
+| `DELETE` | `/api/blog/v1/posts/<id>`          | the author or staff | Deletes the post                                                     |
+| `GET`    | `/api/blog/v1/posts/<id>/comments` | everyone            | Comments of a published post, oldest first                           |
+| `POST`   | `/api/blog/v1/posts/<id>/comments` | logged in           | Adds a comment, the author of the post gets an email                 |
+
+Status codes: `200` read or changed,
+`201` created, `204` deleted, 
+`400` wrong data, `401` no token or a bad/old token, 
+`403` logged in but not allowed, 
+`404` not found (also another user's draft).
+
+### How to get a token
+1) Log in (or register first). The seed users have the password `SeedPass123!`:
+
+2) The tokens are in the **response headers**, not in the body:
+```
+HTTP/1.1 200 OK
+X-Access-Token: eyJhbGciOiJIUzI1NiIs...
+X-Refresh-Token: eyJhbGciOiJIUzI1NiIs...
+
+{"id": 7, "email": "...", "first_name": "...", "last_name": "..."}
+```
+3) Send the access token in every request:
+```
+Authorization: Bearer <access token>
+```
+4) The access token lives 15 minutes, the refresh token 1 day. When the access token is old (`401`), get a new one:
+
+The new access token is in the `X-Access-Token` header.
+
+### Postman
+Import `docs/blog-api.postman_collection.json`. Run **Login** first: its test script saves the tokens from the headers into the collection variables, and all other requests use them. **Create post** saves the new post id into `{{post_id}}`.
+
+## Redis and Celery
+Redis is the cache for categories and tags, and the queue (broker) for Celery.
+Celery sends an email to the author of a post when someone else comments on it. Emails are only printed in the worker terminal (console email backend), nothing is really sent.
+
+### 1. Start Redis
+
+Check it: `redis-cli ping` (with Docker: `docker exec -it blog-redis redis-cli ping`) must answer `PONG`.
+The address is `BLOG_REDIS_URL` in `settings/.env`.
+
+### 2. Start the worker
+In a second terminal (with the venv on), run what your system needs
+The worker doesn't reload the code, restart it (`Ctrl+C`) after you change `tasks.py`.
+
+### Check the cache
+The first request to `/categories` makes 1 SQL query, the next ones make 0 until the cache time (10 minutes) is over.
+
+### Check the email
+Log in as one user and comment on a published post of another user. The `201` answer comes at once, and the email appears in the **worker** terminal:
+```
+Subject: New comment on "Why Django signals are tricky"
+From: noreply@blog.local
+To: <the post author's email>
+
+Emily Johnson wrote:
+
+Great post!
+```
+A comment on your own post sends no email.
 
 ## Seeding
 The seed command fills the db with fake users, categories, tags, posts and comments (made with Faker).

@@ -11,6 +11,7 @@ DATABASES = {
 }
 
 SQL_LOG_LEVEL = "INFO"
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 LOGGING = {
     "version": 1,
